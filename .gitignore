@@ -1,0 +1,29 @@
+# Dépendances Node.js
+node_modules/
+
+# Variables d'environnement (TRÈS IMPORTANT)
+.env
+.env.local
+.env.*.local
+
+# Dossiers de l'IDE
+.idea/
+.vscode/
+*.swp
+
+# Fichiers système (Mac/Windows)
+.DS_Store
+Thumbs.db
+
+# Dossier des photos uploadées (backend)
+backend/uploads/
+
+# Fichiers React Native / Expo (pour plus tard)
+mobile/node_modules/
+mobile/.expo/
+mobile/dist/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
