@@ -252,18 +252,25 @@ async function analyserDemande({ date, heure, serviceIds, ignorerRdvId = null },
 }
 
 // Créneaux libres d'une date pour les services choisis
-async function disponibilitesDuJour(date, serviceIds) {
+async function disponibilitesDuJour(date, serviceIds, ignorerRdvId = null) {
   validerDate(date);
   const params = await chargerParametres();
   const info = await calculerDuree(serviceIds);
   if (!info) throw new ErreurMetier('Sélectionnez au moins un service valide.');
 
-  const etat = await etatJour(date, params);
+  const etat = await etatJour(date, params, ignorerRdvId);
   const complet = etat.ouvert && etat.rdv.length >= etat.quota;
-  const creneaux =
-    etat.ouvert && !complet
-      ? creneauxLibres(info.duree, params, etat, date).map(toHHMM)
-      : [];
+
+  // Toute la journée : créneaux libres ET pris (les heures déjà passées sont écartées)
+  const grille = [];
+  if (etat.ouvert && !complet) {
+    for (let t = params.ouverture; t + info.duree <= params.fermeture; t += params.pas) {
+      const v = verifierCreneau(t, info.duree, params, etat, date);
+      if (!v.ok && v.raison === 'PASSE') continue;
+      grille.push({ heure: toHHMM(t), libre: v.ok, raison: v.ok ? null : v.raison });
+    }
+  }
+  const creneaux = grille.filter((c) => c.libre).map((c) => c.heure);
 
   const reponse = {
     date,
@@ -273,9 +280,10 @@ async function disponibilitesDuJour(date, serviceIds) {
     complet,
     dureeMinutes: info.duree,
     creneaux,
+    grille,
   };
   if (!creneaux.length) {
-    reponse.datesProposees = await prochainesDates(date, info.duree, params);
+    reponse.datesProposees = await prochainesDates(date, info.duree, params, { ignorerRdvId });
   }
   return reponse;
 }
@@ -290,9 +298,34 @@ async function datesDisponibles(depuis, serviceIds) {
   return { dates: await prochainesDates(debut, info.duree, params, { decalage: 0, max: 5 }) };
 }
 
+// Statut de chaque jour (libre / complet / fermé) pour le calendrier de l'application
+async function calendrier(depuis, nbJours, serviceIds, ignorerRdvId = null) {
+  const auj = maintenant().date;
+  const debut = depuis && dateValide(depuis) && depuis >= auj ? depuis : auj;
+  const params = await chargerParametres();
+  const info = await calculerDuree(serviceIds);
+  if (!info) throw new ErreurMetier('Sélectionnez au moins un service valide.');
+
+  const jours = [];
+  for (let i = 0; i < nbJours; i++) {
+    const d = ajouterJours(debut, i);
+    const etat = await etatJour(d, params, ignorerRdvId);
+    let statut = 'ferme';
+    let creneaux = 0;
+    if (etat.ouvert) {
+      creneaux =
+        etat.rdv.length >= etat.quota ? 0 : creneauxLibres(info.duree, params, etat, d).length;
+      statut = creneaux > 0 ? 'libre' : 'complet';
+    }
+    jours.push({ date: d, statut, creneaux });
+  }
+  return { jours };
+}
+
 module.exports = {
   ErreurMetier,
   analyserDemande,
   disponibilitesDuJour,
   datesDisponibles,
+  calendrier,
 };

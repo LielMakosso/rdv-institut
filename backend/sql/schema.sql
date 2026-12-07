@@ -16,16 +16,17 @@ CREATE TABLE services (
   id SERIAL PRIMARY KEY,
   nom TEXT NOT NULL,
   duree_min INT NOT NULL CHECK (duree_min > 0),
+  prix INT CHECK (prix >= 0),
   actif BOOLEAN DEFAULT TRUE
 );
 
 CREATE TABLE parametres (
   id INT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
   heure_ouverture TIME NOT NULL DEFAULT '09:00',
-  heure_fermeture TIME NOT NULL DEFAULT '18:00',
+  heure_fermeture TIME NOT NULL DEFAULT '19:00',
   pas_creneau_min INT NOT NULL DEFAULT 30,
   marge_min INT NOT NULL DEFAULT 10,
-  quota_defaut INT NOT NULL DEFAULT 6,
+  quota_defaut INT NOT NULL DEFAULT 10,
   jours_ouvres INT[] NOT NULL DEFAULT '{1,2,3,4,5,6}',
   email_admin TEXT
 );
@@ -63,10 +64,11 @@ CREATE TABLE rendez_vous (
 CREATE TABLE rendez_vous_services (
   rendez_vous_id INT REFERENCES rendez_vous(id) ON DELETE CASCADE,
   service_id INT REFERENCES services(id),
+  prix INT CHECK (prix >= 0),
   PRIMARY KEY (rendez_vous_id, service_id)
 );
 
-INSERT INTO parametres (id) VALUES (1);
-INSERT INTO services (nom, duree_min) VALUES
-  ('Pose de cils', 90),
-  ('Rouge à lèvres', 45);
+CREATE INDEX IF NOT EXISTS idx_rdv_date ON rendez_vous (date_rdv);
+CREATE INDEX IF NOT EXISTS idx_rdv_utilisateur ON rendez_vous (utilisateur_id);
+
+INSERT INTO parametres (id) VALUES (1) ON CONFLICT (id) DO NOTHING;

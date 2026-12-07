@@ -1,5 +1,10 @@
+const fs = require('fs');
+const path = require('path');
 const nodemailer = require('nodemailer');
 const pool = require('../config/db');
+
+const LOGO_PATH = path.join(__dirname, '..', '..', 'assets', 'logo.png');
+const logoDispo = () => fs.existsSync(LOGO_PATH);
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) =>
@@ -34,21 +39,25 @@ function getTransporter() {
   return transporter;
 }
 
-function construireMessage(type, rdv, ancien) {
+function construireMessage(type, rdv, ancien, avecLogo) {
   const salon = process.env.SALON_NOM || 'Institut de beauté';
-  const couleur = process.env.SALON_COULEUR || '#b5446e';
+  const couleur = process.env.SALON_COULEUR || '#D6336C';
   const titres = { nouveau: 'Nouveau rendez-vous', modifie: 'Rendez-vous modifié', annule: 'Rendez-vous annulé' };
   const titre = titres[type] || 'Rendez-vous';
   const bandeau = type === 'annule' ? '#b00020' : couleur;
+  const fcfa = (n) => `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0')}\u00A0FCFA`;
 
-  const lignes = [
-    ['Client', rdv.nomClient],
-    ['Service(s)', rdv.services.map((s) => s.nom).join(' + ')],
-    ['Date', dateFr(rdv.date)],
-    ['Heure', heureFr(rdv.heure)],
-    ['Durée estimée', `${rdv.dureeMinutes} min`],
-    ['Contact', rdv.telephone],
-  ];
+    const lignes = [
+      ['Client', rdv.nomClient],
+      ['Service(s)', rdv.services.map((s) => (s.prix != null ? `${s.nom} (${fcfa(s.prix)})` : s.nom)).join(' + ')],
+      ['Date', dateFr(rdv.date)],
+      ['Heure', heureFr(rdv.heure)],
+      ['Durée estimée', `${rdv.dureeMinutes} min`],
+      ...(rdv.prixTotal > 0
+        ? [['Total', rdv.prixIncomplet ? `${fcfa(rdv.prixTotal)} + prix sur demande` : fcfa(rdv.prixTotal)]]
+        : []),
+      ['Contact', rdv.telephone],
+    ];
   if (ancien) lignes.push(['Ancien créneau', `${dateFr(ancien.date)} à ${heureFr(ancien.heure)}`]);
 
   const sujet = `${salon} – ${titre} – ${rdv.nomClient} – ${dateCourte(rdv.date)} ${heureFr(rdv.heure)}`;
@@ -57,14 +66,22 @@ function construireMessage(type, rdv, ancien) {
   const lignesHtml = lignes
     .map(
       ([k, v]) =>
-        `<tr><td style="padding:8px 12px;color:#666;border-bottom:1px solid #eee;">${esc(k)}</td>` +
+        `<tr><td style="padding:8px 12px;width:38%;color:#666;border-bottom:1px solid #eee;">${esc(k)}</td>` +
         `<td style="padding:8px 12px;font-weight:600;border-bottom:1px solid #eee;">${esc(v)}</td></tr>`
     )
     .join('');
 
+  // Logo dans une pastille blanche, centré au-dessus du nom du salon
+  const logoHtml = avecLogo
+    ? `<div style="display:inline-block;background:#ffffff;border-radius:16px;padding:8px;margin-bottom:10px;">
+         <img src="cid:logo-salon" alt="${esc(salon)}" width="56" height="56" style="display:block;width:56px;height:56px;">
+       </div>`
+    : '';
+
   const html = `
   <div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;border:1px solid #eee;border-radius:12px;overflow:hidden;">
     <div style="background:${esc(bandeau)};color:#fff;padding:20px;text-align:center;">
+      ${logoHtml}
       <div style="font-size:20px;font-weight:700;">${esc(salon)}</div>
       <div style="margin-top:4px;">Fiche de rendez-vous n°${rdv.id} – ${esc(titre)}</div>
     </div>
@@ -80,12 +97,13 @@ function construireMessage(type, rdv, ancien) {
   return { sujet, html, texte };
 }
 
-//un mail en échec ne doit pas faire échouer le rendez-vous.
+// Ne lève jamais d'erreur : un mail en échec ne doit pas faire échouer le rendez-vous.
 async function notifierAdmin(type, rdv, ancien = null) {
   try {
     const { rows } = await pool.query('SELECT email_admin FROM parametres WHERE id = 1');
     const destinataire = rows[0]?.email_admin || process.env.ADMIN_EMAIL;
-    const { sujet, html, texte } = construireMessage(type, rdv, ancien);
+    const avecLogo = logoDispo();
+    const { sujet, html, texte } = construireMessage(type, rdv, ancien, avecLogo);
     const t = getTransporter();
 
     if (!t || !destinataire) {
@@ -99,6 +117,7 @@ async function notifierAdmin(type, rdv, ancien = null) {
       subject: sujet,
       html,
       text: texte,
+      attachments: avecLogo ? [{ filename: 'logo.png', path: LOGO_PATH, cid: 'logo-salon' }] : [],
     });
     return { envoye: true };
   } catch (err) {

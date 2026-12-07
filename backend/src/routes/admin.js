@@ -23,7 +23,23 @@ const reglesService = [
   body('dureeMin').isInt({ min: 5, max: 480 }).withMessage('Durée : entre 5 et 480 minutes.').toInt(),
 ];
 
+const messagePrix = 'Prix : un nombre entier en FCFA (0 à 10 000 000).';
+const reglePrix = body('prix').isInt({ min: 0, max: 10000000 }).withMessage(messagePrix).toInt();
+const reglePrixFacultatif = body('prix')
+  .optional({ nullable: true })
+  .isInt({ min: 0, max: 10000000 })
+  .withMessage(messagePrix)
+  .toInt();
+
 router.use(auth, isAdmin);
+
+/* Agenda */
+router.get(
+  '/agenda',
+  query('date').optional().isDate(dateIso).withMessage('Date invalide (AAAA-MM-JJ).'),
+  validate,
+  ctrl.agenda
+);
 
 /* Paramètres */
 router.get('/parametres', ctrl.voirParametres);
@@ -75,10 +91,15 @@ router.delete('/plages/:id', regleId, validate, ctrl.supprimerPlage);
 
 /* Services */
 router.get('/services', ctrl.listerServices);
-router.post('/services', reglesService, validate, ctrl.creerService);
+router.post('/services', [...reglesService, reglePrix], validate, ctrl.creerService);
 router.put(
   '/services/:id',
-  [regleId, ...reglesService, body('actif').isBoolean().withMessage('« actif » doit être vrai ou faux.').toBoolean()],
+  [
+    regleId,
+    ...reglesService,
+    reglePrixFacultatif,
+    body('actif').isBoolean().withMessage('« actif » doit être vrai ou faux.').toBoolean(),
+  ],
   validate,
   ctrl.modifierService
 );

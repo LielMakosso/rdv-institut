@@ -77,9 +77,20 @@ async function refusConcurrent(res, next, demande) {
 }
 
 /* ---------- Consultation des disponibilités (étape précédente) ---------- */
+const lireIgnorer = (v) => {
+  const n = Number(v);
+  return Number.isInteger(n) && n > 0 ? n : null;
+};
+
 exports.creneaux = async (req, res, next) => {
   try {
-    res.json(await moteur.disponibilitesDuJour(req.query.date, lireServices(req.query.services)));
+    res.json(
+      await moteur.disponibilitesDuJour(
+        req.query.date,
+        lireServices(req.query.services),
+        lireIgnorer(req.query.ignorer)
+      )
+    );
   } catch (err) {
     next(err);
   }
@@ -93,11 +104,32 @@ exports.datesDisponibles = async (req, res, next) => {
   }
 };
 
+exports.calendrier = async (req, res, next) => {
+  try {
+    const jours = Math.min(Math.max(parseInt(req.query.jours, 10) || 14, 1), 31);
+    res.json(
+      await moteur.calendrier(
+        req.query.depuis,
+        jours,
+        lireServices(req.query.services),
+        lireIgnorer(req.query.ignorer)
+      )
+    );
+  } catch (err) {
+    next(err);
+  }
+};
+
 exports.verifier = async (req, res, next) => {
   try {
     const { date, heure, services } = req.body;
     const serviceIds = Array.isArray(services) ? [...new Set(services.map(Number))] : [];
-    const resultat = await moteur.analyserDemande({ date, heure, serviceIds });
+    const resultat = await moteur.analyserDemande({
+      date,
+      heure,
+      serviceIds,
+      ignorerRdvId: lireIgnorer(req.body.ignorerRdvId),
+    });
     res.status(resultat.ok ? 200 : 409).json(resultat);
   } catch (err) {
     next(err);
@@ -125,11 +157,11 @@ exports.creer = async (req, res, next) => {
          RETURNING id`,
         [req.user.id, date, heure, analyse.finMin - analyse.debutMin, nomClient.trim(), telephone]
       );
-      await client.query(
-        `INSERT INTO rendez_vous_services (rendez_vous_id, service_id)
-         SELECT $1, unnest($2::int[])`,
-        [rows[0].id, serviceIds]
-      );
+            await client.query(
+              `INSERT INTO rendez_vous_services (rendez_vous_id, service_id, prix)
+               SELECT $1::int, s.id, s.prix FROM services s WHERE s.id = ANY($2::int[])`,
+              [rows[0].id, serviceIds]
+            );
       return { id: rows[0].id };
     });
 
@@ -215,9 +247,9 @@ exports.modifier = async (req, res, next) => {
       );
       await client.query('DELETE FROM rendez_vous_services WHERE rendez_vous_id = $1', [id]);
       await client.query(
-        `INSERT INTO rendez_vous_services (rendez_vous_id, service_id)
-         SELECT $1, unnest($2::int[])`,
-        [id, serviceIds]
+              `INSERT INTO rendez_vous_services (rendez_vous_id, service_id, prix)
+               SELECT $1::int, s.id, s.prix FROM services s WHERE s.id = ANY($2::int[])`,
+              [id, serviceIds]
       );
       return { ok: true };
     });

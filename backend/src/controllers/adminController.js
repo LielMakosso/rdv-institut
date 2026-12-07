@@ -1,5 +1,6 @@
 const pool = require('../config/db');
 const { ErreurMetier } = require('../services/slotEngine');
+const rdvModele = require('../models/rendezVousModel');
 
 const DECALAGE_H = Number(process.env.DECALAGE_UTC_HEURES ?? 1);
 const aujourdhui = () =>
@@ -225,7 +226,7 @@ exports.supprimerPlage = async (req, res, next) => {
 };
 
 /* ================= Services ================= */
-const SERVICE_SQL = 'id, nom, duree_min AS "dureeMin", actif';
+const SERVICE_SQL = 'id, nom, duree_min AS "dureeMin", prix, actif';
 
 async function nomDejaPris(nom, ignorerId = null) {
   const { rows } = await pool.query(
@@ -249,8 +250,8 @@ exports.creerService = async (req, res, next) => {
     const nom = req.body.nom.trim();
     if (await nomDejaPris(nom)) throw new ErreurMetier('Un service porte déjà ce nom.', 409);
     const { rows } = await pool.query(
-      `INSERT INTO services (nom, duree_min) VALUES ($1, $2) RETURNING ${SERVICE_SQL}`,
-      [nom, req.body.dureeMin]
+      `INSERT INTO services (nom, duree_min, prix) VALUES ($1, $2, $3) RETURNING ${SERVICE_SQL}`,
+      [nom, req.body.dureeMin, req.body.prix]
     );
     res.status(201).json({ service: rows[0] });
   } catch (err) {
@@ -263,6 +264,7 @@ exports.modifierService = async (req, res, next) => {
     const id = Number(req.params.id);
     const nom = req.body.nom.trim();
     const actif = req.body.actif === true;
+    const prix = req.body.prix ?? null; // absent : on garde le prix actuel
 
     if (await nomDejaPris(nom, id)) throw new ErreurMetier('Un service porte déjà ce nom.', 409);
 
@@ -277,9 +279,10 @@ exports.modifierService = async (req, res, next) => {
     }
 
     const { rows } = await pool.query(
-      `UPDATE services SET nom = $2, duree_min = $3, actif = $4
+      `UPDATE services
+          SET nom = $2, duree_min = $3, actif = $4, prix = COALESCE($5::int, prix)
         WHERE id = $1 RETURNING ${SERVICE_SQL}`,
-      [id, nom, req.body.dureeMin, actif]
+      [id, nom, req.body.dureeMin, actif, prix]
     );
     if (!rows[0]) throw new ErreurMetier('Service introuvable.', 404);
     res.json({ service: rows[0] });
@@ -299,6 +302,42 @@ exports.terminerRendezVous = async (req, res, next) => {
       throw new ErreurMetier('Rendez-vous introuvable, déjà annulé ou déjà terminé.', 404);
     }
     res.json({ message: 'Rendez-vous marqué comme terminé.' });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/* ================= Agenda du jour ================= */
+exports.agenda = async (req, res, next) => {
+  try {
+    const date = req.query.date || aujourdhui();
+    const p = await lireParametres();
+
+    const { rows: exc } = await pool.query(
+      'SELECT quota, ferme FROM jours_exceptions WHERE date_jour = $1::date',
+      [date]
+    );
+    const jourIso = (() => {
+      const j = new Date(`${date}T00:00:00Z`).getUTCDay();
+      return j === 0 ? 7 : j;
+    })();
+    const ferme = !p.jours_ouvres.includes(jourIso) || !!exc[0]?.ferme;
+    const quota = exc[0]?.quota ?? p.quota_defaut;
+
+    const { rows: plages } = await pool.query(
+      `SELECT ${PLAGE_SQL} FROM plages_bloquees WHERE date_jour = $1::date ORDER BY heure_debut`,
+      [date]
+    );
+    const rendezVous = await rdvModele.listerParDate(date);
+
+    res.json({
+      date,
+      ouvert: !ferme,
+      quota,
+      total: rendezVous.filter((r) => r.statut !== 'annule').length,
+      plages,
+      rendezVous,
+    });
   } catch (err) {
     next(err);
   }

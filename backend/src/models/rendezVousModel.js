@@ -9,7 +9,7 @@ const BASE = `
          r.telephone_contact AS telephone,
          r.statut,
          COALESCE(
-           json_agg(json_build_object('id', s.id, 'nom', s.nom, 'dureeMin', s.duree_min)
+                    json_agg(json_build_object('id', s.id, 'nom', s.nom, 'dureeMin', s.duree_min, 'prix', rs.prix)
                     ORDER BY s.id) FILTER (WHERE s.id IS NOT NULL),
            '[]'::json) AS services
     FROM rendez_vous r
@@ -17,7 +17,12 @@ const BASE = `
     LEFT JOIN services s ON s.id = rs.service_id`;
 
 const ajouterDuree = (r) =>
-  r && { ...r, dureeMinutes: r.services.reduce((t, s) => t + s.dureeMin, 0) };
+  r && {
+    ...r,
+    dureeMinutes: r.services.reduce((t, s) => t + s.dureeMin, 0),
+    prixTotal: r.services.reduce((t, s) => t + (s.prix ?? 0), 0),
+    prixIncomplet: r.services.some((s) => s.prix == null),
+  };
 
 exports.trouverParId = async (id, client = pool) => {
   const { rows } = await client.query(`${BASE} WHERE r.id = $1 GROUP BY r.id`, [id]);

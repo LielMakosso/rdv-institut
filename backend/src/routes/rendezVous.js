@@ -28,6 +28,7 @@ router.use(auth);
 
 router.get('/creneaux', ctrl.creneaux);
 router.get('/dates-disponibles', ctrl.datesDisponibles);
+router.get('/calendrier', ctrl.calendrier);
 router.post('/verifier', ctrl.verifier);
 
 router.get('/mes', ctrl.mes);
