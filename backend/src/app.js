@@ -40,6 +40,9 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
+app.get('/health', (req, res) => {
+  res.status(200).json({ status: 'OK', message: 'API Carla Beauty opérationnelle' });
+});
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/profil', require('./routes/profil'));
 app.use('/api/services', require('./routes/services'));
