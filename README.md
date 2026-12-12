@@ -97,5 +97,10 @@ Le fichier .apk sera généré dans le dossier :
 ```
 mobile/android/app/build/outputs/apk/release/
 ```
+## Télécharger l'application (APK)
+
+Vous pouvez télécharger directement la version compilée de l'application pour Android en cliquant sur le lien ci-dessous :
+
+**[Télécharger l'APK - Carla Beauty v1.0](https://github.com/LielMakosso/rdv-institut/releases/download/v1.0.0/app-release.apk)**
 Auteur
 Liel Makosso - https://github.com/LielMakosso/rdv-institut
