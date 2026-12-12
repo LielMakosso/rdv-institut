@@ -1,66 +1,50 @@
-Carla Beauty - Application de Gestion de Rendez-vous.
-Description du projet
+# Carla Beauty - Application de Gestion de Rendez-vous
+
+## Description du projet
+
 Carla Beauty est une application mobile complète de gestion de rendez-vous, développée pour un institut de beauté. 
-Elle permet aux clientes de réserver, modifier ou annuler des soins en temps réel, et offre à la gérante un espace d'administration sécurisé pour piloter son planning,
-ses services et ses paramètres.
+Elle permet aux clientes de réserver, modifier ou annuler des soins en temps réel, et offre à la gérante un espace d'administration sécurisé pour piloter son planning, ses services et ses paramètres.
 
-Fonctionnalités principales
-Espace Client : Inscription, connexion, réservation de créneaux, historique des rendez-vous, gestion du profil (photo, mot de passe).
+## Fonctionnalités principales
 
-Espace Administrateur : Tableau de bord (agenda), gestion des paramètres (horaires, quotas), gestion des plages bloquées, gestion du catalogue de services.
+* **Espace Client** : Inscription, connexion, réservation de créneaux, historique des rendez-vous, gestion du profil (photo, mot de passe).
+* **Espace Administrateur** : Tableau de bord (agenda), gestion des paramètres (horaires, quotas), gestion des plages bloquées, gestion du catalogue de services.
+* **Moteur de réservation intelligent** : Calcul des créneaux disponibles en temps réel en évitant les conflits (selon durée des soins, horaires d'ouverture, pauses).
+* **Notifications** : Rappels automatiques de rendez-vous et notifications par e-mail.
 
-Moteur de réservation intelligent : Calcul des créneaux disponibles en temps réel en évitant les conflits (selon durée des soins, horaires d'ouverture, pauses).
+## Stack Technique et Versions
 
-Notifications : Rappels automatiques de rendez-vous et notifications par e-mail.
+### Backend
+* **Node.js** : v24.14.0
+* **Express** : ^5.3.0
+* **Base de données** : PostgreSQL (hébergée sur Neon)
+* **Bibliothèques clés** :
+  * jsonwebtoken (Authentification JWT)
+  * bcrypt (Hachage des mots de passe)
+  * pg (Client PostgreSQL)
+  * nodemailer (Envoi d'e-mails)
+  * nodemon (Développement)
+* **Hébergement API** : Render
 
-Stack Technique et Versions
+### Frontend (Mobile)
+* **React Native** : v1.0.0
+* **TypeScript**
+* **React Navigation** : ^7.x (Navigation)
+* **Axios** (Appels API)
+* **AsyncStorage** (Stockage local du token)
+* **Notifee** (Notifications locales)
+* **React Native Vector Icons** (Icônes)
 
-Backend
-Node.js : v24.14.0
+## Installation et Lancement
 
-Express : ^5.3.0
+### Prérequis
+* Node.js installé
+* Un émulateur Android (ou un téléphone physique avec le débogage USB activé)
+* Un compte Neon (pour la base de données) ou une base PostgreSQL locale
 
-Base de données : PostgreSQL (hébergée sur Neon)
+### Reproductibilité
 
-Bibliothèques clés :
-
-jsonwebtoken (Authentification JWT)
-
-bcrypt (Hachage des mots de passe)
-
-pg (Client PostgreSQL)
-
-nodemailer (Envoi d'e-mails)
-
-nodemon (Développement)
-
-Hébergement API : Render
-
-Frontend (Mobile)
-React Native : v1.0.0
-
-TypeScript
-
-React Navigation : ^7.x (Navigation)
-
-Axios (Appels API)
-
-AsyncStorage (Stockage local du token)
-
-Notifee (Notifications locales)
-
-React Native Vector Icons (Icônes)
-
-Installation et Lancement
-Prérequis
-Node.js installé
-
-Un émulateur Android (ou un téléphone physique avec le débogage USB activé)
-
-Un compte Neon (pour la base de données) ou une base PostgreSQL locale
-
-Reproductibilité :
-1. Cloner le projet
+#### 1. Cloner le projet
 ```
 git clone https://github.com/LielMakosso/rdv-institut.git
 cd rdv-institut
@@ -109,10 +93,9 @@ Pour générer le fichier APK final et l'installer sur un téléphone :
 cd mobile/android
 ./gradlew assembleRelease
 ```
-Le fichier .apk sera généré dans mobile :
+Le fichier .apk sera généré dans le dossier :
 ```
-/android/app/build/outputs/apk/release/.
+mobile/android/app/build/outputs/apk/release/
 ```
-
-Auteur :
+Auteur
 Liel Makosso - https://github.com/LielMakosso/rdv-institut
